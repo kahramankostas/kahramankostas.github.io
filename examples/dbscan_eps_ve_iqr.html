@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBSCAN: eps seçimi ve IQR ile farkı</title>
+<style>
+.dbx{--tp:#1a1a1a;--ts:#5f5e5a;--bg2:#f1efe8;--line:#e2e0d8;--danger:#c0392b;--btnb:#b4b2a9;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--tp);max-width:760px;margin:0 auto;line-height:1.6}
+@media (prefers-color-scheme:dark){.dbx{--tp:#efefef;--ts:#a8a7a0;--bg2:#2a2a28;--line:#3a3a38;--danger:#eb6263;--btnb:#5f5e5a}}
+.dbx h2{font-size:20px;font-weight:600;margin:1.5rem 0 .25rem}
+.dbx p.dbx-cap{font-size:15px;color:var(--ts);margin:0 0 1rem}
+.dbx .dbx-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 1rem}
+.dbx .dbx-lbl{font-size:14px;color:var(--ts)}
+.dbx input[type=range]{flex:1;min-width:160px;accent-color:#257de0}
+.dbx button{font:inherit;font-size:14px;color:var(--tp);background:transparent;border:1px solid var(--btnb);border-radius:8px;padding:5px 12px;cursor:pointer}
+.dbx button:hover{background:var(--bg2)}
+.dbx .dbx-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 1rem}
+.dbx .dbx-m{background:var(--bg2);border-radius:8px;padding:.6rem .9rem}
+.dbx .dbx-m p{margin:0}.dbx .dbx-ml{font-size:13px;color:var(--ts)}.dbx .dbx-mv{font-size:22px;font-weight:600}
+.dbx .dbx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.dbx .dbx-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ts);margin:.5rem 0 0}
+.dbx .dbx-leg span{display:flex;align-items:center;gap:5px}
+.dbx svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<div class="dbx">
+
+<h2>DBSCAN: eps nasıl seçilir?</h2>
+<p class="dbx-cap">Kaydırıcıyı oynatın. eps çok küçükse her şey gürültü olur, çok büyükse her şey tek kümede toplanır. Sağdaki k-uzaklık grafiğinde eğrinin dikleştiği yer (dirsek) iyi bir eps adayıdır.</p>
+
+<div class="dbx-row">
+  <span class="dbx-lbl">eps</span>
+  <input type="range" id="dbx-eps" min="0.15" max="3" step="0.05" value="0.75" aria-label="eps değeri">
+  <span id="dbx-epsv" style="font-size:14px;font-weight:600;min-width:36px">0,75</span>
+  <button type="button" id="dbx-b1">Çok küçük</button>
+  <button type="button" id="dbx-b2">Dirsek</button>
+  <button type="button" id="dbx-b3">Çok büyük</button>
+</div>
+
+<div class="dbx-metrics">
+  <div class="dbx-m"><p class="dbx-ml">Küme sayısı</p><p class="dbx-mv" id="dbx-mk">-</p></div>
+  <div class="dbx-m"><p class="dbx-ml">Gürültü (−1)</p><p class="dbx-mv" id="dbx-mn">-</p></div>
+  <div class="dbx-m"><p class="dbx-ml">Durum</p><p class="dbx-mv" id="dbx-ms" style="font-size:16px;padding-top:4px">-</p></div>
+</div>
+
+<div class="dbx-grid">
+  <div>
+    <svg id="dbx-sc" viewBox="0 0 320 300" width="100%" role="img" aria-label="Nokta bulutu, DBSCAN etiketleriyle renkli"></svg>
+    <div class="dbx-leg">
+      <span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="#257de0"/></svg>Çekirdek</span>
+      <span><svg width="10" height="10"><circle cx="5" cy="5" r="3" fill="#257de0" fill-opacity=".4"/></svg>Sınır</span>
+      <span><svg width="10" height="10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#888780" stroke-width="1.5"/></svg>Gürültü</span>
+      <span><svg width="14" height="10"><circle cx="7" cy="5" r="4" fill="none" stroke="#888780" stroke-dasharray="2 2"/></svg>eps yarıçapı</span>
+    </div>
+  </div>
+  <div>
+    <svg id="dbx-kd" viewBox="0 0 320 300" width="100%" role="img" aria-label="k-uzaklık grafiği: her noktanın 5. komşusuna uzaklığı, küçükten büyüğe sıralı"></svg>
+    <div class="dbx-leg"><span>min_samples = 5 · noktalar 5. komşu uzaklığına göre sıralı</span></div>
+  </div>
+</div>
+
+<h2>IQR tek değişkene, DBSCAN tüm değişkenlere bakar</h2>
+<p class="dbx-cap">Kırmızı müşteri iki değişkende de tek başına normal aralıkta kalıyor; ama sipariş sayısı ile harcama birlikte düşünüldüğünde açıkça aykırı.</p>
+
+<svg id="dbx-iq" viewBox="0 0 680 340" width="100%" role="img" aria-label="Sipariş sayısı ile harcama saçılım grafiği ve kenar kutu grafikleri"></svg>
+<div class="dbx-leg">
+  <span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="#257de0"/></svg>Müşteriler</span>
+  <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="#ec4647"/></svg>Şüpheli müşteri: 11 sipariş, 1.200 TL</span>
+  <span><svg width="16" height="10"><rect x="1" y="2" width="14" height="6" rx="1" fill="none" stroke="#888780"/></svg>IQR kutusu ve bıyıkları (1,5 × IQR)</span>
+</div>
+<p class="dbx-cap" style="font-size:12px;margin-top:.75rem">Noktalar anlatım amaçlı yapay verilerdir.</p>
+
+</div>
+
+<script>
+(function(){
+  function rng(seed){var s=seed;return function(){s=(s*16807)%2147483647;return s/2147483647;};}
+  function gauss(R){return function(){var u=R()||1e-9,v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};}
+  function T(x,y,t,a,c,z){return '<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'start')+'" style="fill:var('+(c||'--ts')+');font-size:'+(z||12)+'px">'+t+'</text>';}
+  function fmt(v){return v.toFixed(2).replace('.',',');}
+
+  /* 1. eps ve k-uzaklık */
+  var R=rng(7),G=gauss(R),P=[],i;
+  for(i=0;i<45;i++)P.push([2.8+G()*.55,6.6+G()*.55]);
+  for(i=0;i<45;i++){var t=R();P.push([4.6+t*4+G()*.22,1.8+t*2.2+G()*.22]);}
+  for(i=0;i<22;i++)P.push([7.4+G()*.35,7.6+G()*.35]);
+  [[1,1.5],[5.4,8.9],[9.6,5.6],[0.7,9.3],[5.3,5.1]].forEach(function(p){P.push(p);});
+  var VIP=P.length;P.push([9.5,9.6]);
+  var n=P.length,MS=5;
+  var D=P.map(function(a){return P.map(function(b){return Math.hypot(a[0]-b[0],a[1]-b[1]);});});
+  var kd=D.map(function(r){return r.slice().sort(function(x,y){return x-y;})[MS-1];});
+  var kds=kd.slice().sort(function(a,b){return a-b;});
+  var C=['#257de0','#f47230','#00b894','#6a4ce2','#ee7fac','#f2a600','#008a17','#ec4647'];
+
+  function dbscan(eps){
+    var lab=new Array(n).fill(-2),core=D.map(function(r){return r.filter(function(d){return d<=eps;}).length>=MS;}),c=0;
+    for(var i=0;i<n;i++){
+      if(lab[i]!==-2||!core[i])continue;
+      lab[i]=c;var q=[i];
+      while(q.length){var j=q.pop();if(!core[j])continue;
+        for(var k=0;k<n;k++)if(D[j][k]<=eps&&lab[k]<0){lab[k]=c;q.push(k);}}
+      c++;
+    }
+    return {lab:lab.map(function(l){return l<0?-1:l;}),core:core,c:c};
+  }
+  var sx=function(x){return 20+x*28;},sy=function(y){return 285-y*28;};
+  var sc=document.getElementById('dbx-sc'),kdv=document.getElementById('dbx-kd');
+
+  function draw(eps){
+    var r=dbscan(eps),h='';
+    h+='<circle cx="'+sx(P[VIP][0])+'" cy="'+sy(P[VIP][1])+'" r="'+eps*28+'" fill="none" stroke="#888780" stroke-dasharray="3 3"/>';
+    P.forEach(function(p,i){var l=r.lab[i];
+      if(l<0)h+='<circle cx="'+sx(p[0])+'" cy="'+sy(p[1])+'" r="3.5" fill="none" stroke="#888780" stroke-width="1.5"/>';
+      else{var col=C[l%8];h+=r.core[i]?'<circle cx="'+sx(p[0])+'" cy="'+sy(p[1])+'" r="4" fill="'+col+'"/>':'<circle cx="'+sx(p[0])+'" cy="'+sy(p[1])+'" r="3" fill="'+col+'" fill-opacity=".4"/>';}
+    });
+    h+=T(sx(P[VIP][0])-6,sy(P[VIP][1])+16,'VIP müşteri?','end');
+    sc.innerHTML=h;
+
+    var W=270,H=250,x0=40,y0=265,ym=3,k='';
+    [0,1,2,3].forEach(function(v){var y=y0-v/ym*H;
+      k+='<line x1="'+x0+'" x2="'+(x0+W)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/>'+T(x0-8,y+4,v,'end','--ts',11);});
+    var pts=kds.map(function(d,i){return (x0+i/(n-1)*W)+','+(y0-Math.min(d,ym)/ym*H);}).join(' ');
+    k+='<polyline points="'+pts+'" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>';
+    var ey=y0-Math.min(eps,ym)/ym*H;
+    k+='<line x1="'+x0+'" x2="'+(x0+W)+'" y1="'+ey+'" y2="'+ey+'" stroke="#f47230" stroke-width="1.5" stroke-dasharray="5 4"/>';
+    k+=T(x0+6,ey-6,'eps = '+fmt(eps),'start','--tp');
+    var above=kd.filter(function(d){return d>eps;}).length;
+    k+=T(x0+W,y0+18,'çizginin üstündeki '+above+' nokta çekirdek olamaz','end','--ts',11);
+    k+=T(x0+W-4,y0-H+14,'dirsek: eğri burada dikleşiyor','end','--ts',11);
+    kdv.innerHTML=k;
+
+    var nz=r.lab.filter(function(l){return l<0;}).length;
+    document.getElementById('dbx-mk').textContent=r.c;
+    document.getElementById('dbx-mn').textContent=nz;
+    document.getElementById('dbx-ms').textContent=(r.c>3||nz>n*.25)?'Çok küçük: parçalanma':(r.c<=1?'Çok büyük: tek küme':'Makul');
+    document.getElementById('dbx-epsv').textContent=fmt(eps);
+  }
+  var e=document.getElementById('dbx-eps');
+  e.addEventListener('input',function(){draw(+e.value);});
+  function set(v){e.value=v;draw(v);}
+  document.getElementById('dbx-b1').addEventListener('click',function(){set(0.3);});
+  document.getElementById('dbx-b2').addEventListener('click',function(){set(0.75);});
+  document.getElementById('dbx-b3').addEventListener('click',function(){set(2.2);});
+  draw(0.75);
+
+  /* 2. IQR ve DBSCAN */
+  var R2=rng(11),G2=gauss(R2),pts2=[];
+  for(i=0;i<70;i++){var f=Math.max(1,Math.min(14,2+R2()*11+G2()*.3));pts2.push([f,Math.max(300,f*520+G2()*550)]);}
+  var odd=[11,1200];
+  var X0=110,X1=430,Y0=270,Y1=30;
+  var fx=function(f){return X0+f/15*(X1-X0);},fy=function(m){return Y0-(m/8500)*(Y0-Y1);};
+  function q(a,p){var b=a.slice().sort(function(x,y){return x-y;}),ii=(b.length-1)*p,l=Math.floor(ii);return b[l]+(b[Math.ceil(ii)]-b[l])*(ii-l);}
+  var fs=pts2.map(function(p){return p[0];}).concat(odd[0]),ms=pts2.map(function(p){return p[1];}).concat(odd[1]);
+  function box(a){var q1=q(a,.25),q3=q(a,.75),r=q3-q1;return [Math.max(Math.min.apply(null,a),q1-1.5*r),q1,q(a,.5),q3,Math.min(Math.max.apply(null,a),q3+1.5*r)];}
+  var bf=box(fs),bm=box(ms),h='';
+  [0,2000,4000,6000,8000].forEach(function(v){h+='<line x1="'+X0+'" x2="'+X1+'" y1="'+fy(v)+'" y2="'+fy(v)+'" stroke="var(--line)"/>'+T(X0-8,fy(v)+4,v.toLocaleString('tr-TR'),'end','--ts',11);});
+  [0,5,10,15].forEach(function(v){h+=T(fx(v),Y0+16,v,'middle','--ts',11);});
+  h+=T((X0+X1)/2,Y0+34,'Sipariş sayısı (frequency)','middle');
+  h+='<text transform="translate(56 '+((Y0+Y1)/2)+') rotate(-90)" text-anchor="middle" style="fill:var(--ts);font-size:12px">Harcama TL (monetary)</text>';
+  var by=Y0+48;
+  h+='<line x1="'+fx(bf[0])+'" x2="'+fx(bf[4])+'" y1="'+by+'" y2="'+by+'" stroke="#888780"/><rect x="'+fx(bf[1])+'" y="'+(by-7)+'" width="'+(fx(bf[3])-fx(bf[1]))+'" height="14" rx="2" fill="none" stroke="#888780"/><line x1="'+fx(bf[2])+'" x2="'+fx(bf[2])+'" y1="'+(by-7)+'" y2="'+(by+7)+'" stroke="#888780"/>';
+  var bx=X0-94;
+  h+='<line y1="'+fy(bm[0])+'" y2="'+fy(bm[4])+'" x1="'+bx+'" x2="'+bx+'" stroke="#888780"/><rect y="'+fy(bm[3])+'" x="'+(bx-7)+'" height="'+(fy(bm[1])-fy(bm[3]))+'" width="14" rx="2" fill="none" stroke="#888780"/><line y1="'+fy(bm[2])+'" y2="'+fy(bm[2])+'" x1="'+(bx-7)+'" x2="'+(bx+7)+'" stroke="#888780"/>';
+  h+='<line x1="'+fx(odd[0])+'" x2="'+fx(odd[0])+'" y1="'+fy(odd[1])+'" y2="'+(by-9)+'" stroke="#ec4647" stroke-dasharray="3 3"/><line y1="'+fy(odd[1])+'" y2="'+fy(odd[1])+'" x1="'+fx(odd[0])+'" x2="'+(bx+9)+'" stroke="#ec4647" stroke-dasharray="3 3"/>';
+  pts2.forEach(function(p){h+='<circle cx="'+fx(p[0])+'" cy="'+fy(p[1])+'" r="3.5" fill="#257de0" fill-opacity=".75"/>';});
+  h+='<circle cx="'+fx(odd[0])+'" cy="'+fy(odd[1])+'" r="6" fill="#ec4647"/>';
+  var inBox=function(v,b){return v>=b[1]&&v<=b[3];};
+  var where=function(v,b){return inBox(v,b)?'kutunun içinde':'bıyıkların içinde';};
+  var L=470;
+  h+=T(L,48,'IQR, tek değişkene bakar','start','--tp',14);
+  h+=T(L,68,'11 sipariş: '+where(odd[0],bf)+', normal');
+  h+=T(L,86,'1.200 TL: '+where(odd[1],bm)+', normal');
+  h+=T(L,104,'Sonuç: aykırı yok');
+  h+=T(L,150,'DBSCAN, ikisine birlikte bakar','start','--tp',14);
+  h+=T(L,170,'Çok sipariş + çok düşük harcama');
+  h+=T(L,188,'eps içinde hiç komşusu yok');
+  h+=T(L,206,'Sonuç: −1, gürültü','start','--danger');
+  h+=T(L,252,'Silmeden önce incele:','start','--tp',14);
+  h+=T(L,272,'hatalı tutar kaydı mı,');
+  h+=T(L,290,'indirim kuponu suistimali mi,');
+  h+=T(L,308,'yoksa toptancı mı?');
+  document.getElementById('dbx-iq').innerHTML=h;
+})();
+</script>
+</body>
+</html>
