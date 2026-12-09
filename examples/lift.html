@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lift nasıl hesaplanır? Adım adım animasyon</title>
+<style>
+.lfx{--tp:#1a1a1a;--ts:#5f5e5a;--bg2:#f1efe8;--card:#ffffff;--bd:#d3d1c7;--btnb:#b4b2a9;
+  --xbg:#FAECE7;--xfg:#712B13;--ybg:#E1F5EE;--yfg:#085041;--hit:#1D9E75;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--tp);max-width:760px;margin:0 auto;line-height:1.6}
+@media (prefers-color-scheme:dark){.lfx{--tp:#efefef;--ts:#a8a7a0;--bg2:#2a2a28;--card:#1f1f1f;--bd:#444441;--btnb:#5f5e5a;
+  --xbg:#4A1B0C;--xfg:#F5C4B3;--ybg:#04342C;--yfg:#9FE1CB;--hit:#5DCAA5}}
+.lfx h2{font-size:20px;font-weight:600;margin:1.5rem 0 .25rem}
+.lfx .lfx-cap{font-size:15px;color:var(--ts);margin:0 0 1rem}
+.lfx button{font:inherit;font-size:14px;color:var(--tp);background:transparent;border:1px solid var(--btnb);border-radius:8px;padding:5px 12px;cursor:pointer}
+.lfx button:hover{background:var(--bg2)}
+.lfx .lfx-rules{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.lfx .lfx-rules button.on{background:var(--bg2);border-color:var(--tp)}
+.lfx .lfx-ctl{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.lfx .lfx-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 14px}
+@media (max-width:520px){.lfx .lfx-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lfx .lfx-card{border:1px solid var(--bd);border-radius:10px;padding:8px;background:var(--card);transition:opacity .5s,transform .5s,border-color .4s,box-shadow .4s;min-height:92px}
+.lfx .lfx-no{font-size:11px;color:var(--ts);margin:0 0 4px}
+.lfx .lfx-chip{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;margin:0 3px 3px 0;background:var(--bg2);color:var(--ts);transition:background .4s,color .4s}
+.lfx .lfx-chip.x{background:var(--xbg);color:var(--xfg)}
+.lfx .lfx-chip.y{background:var(--ybg);color:var(--yfg)}
+.lfx .lfx-card.dim{opacity:.22;transform:scale(.94)}
+.lfx .lfx-card.hit{border-color:var(--hit);box-shadow:0 0 0 2px var(--hit)}
+.lfx .lfx-panel{background:var(--bg2);border-radius:12px;padding:12px 16px}
+.lfx .lfx-panel p{margin:0}
+.lfx .lfx-st{font-size:13px;color:var(--ts);margin:0 0 4px}
+.lfx .lfx-fm{font-size:17px;font-weight:600;margin:0 0 4px;min-height:26px}
+.lfx .lfx-ex{font-size:14px;color:var(--ts);min-height:22px}
+.lfx .lfx-bars{margin-top:10px;display:grid;grid-template-columns:150px 1fr 48px;gap:6px 10px;align-items:center;font-size:13px;color:var(--ts);transition:opacity .5s}
+.lfx .lfx-track{height:14px;background:var(--card);border-radius:4px;overflow:hidden}
+.lfx .lfx-fill{height:100%;width:0;border-radius:4px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.lfx .lfx-lift{font-size:30px;font-weight:600;font-family:Georgia,"Times New Roman",serif;transition:opacity .5s}
+.lfx .lfx-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ts);margin:10px 0 0}
+.lfx .lfx-legend span{display:flex;align-items:center;gap:5px}
+.lfx .lfx-sw{display:inline-block;width:12px;height:12px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="lfx">
+
+<h2>Lift nasıl hesaplanır?</h2>
+<p class="lfx-cap">Bir kural seçin ve "Oynat"a basın. Lift, iki oranı karşılaştırır: öncül ürünü içeren fişlerde sonuç ürününün oranı ve rastgele bir fişte sonuç ürününün oranı.</p>
+
+<div class="lfx-rules" id="lfx-rules"></div>
+<div class="lfx-ctl">
+  <button type="button" id="lfx-prev" aria-label="Önceki adım">&#8592;</button>
+  <button type="button" id="lfx-play">&#9654; Oynat</button>
+  <button type="button" id="lfx-next" aria-label="Sonraki adım">&#8594;</button>
+  <span id="lfx-stepl" style="font-size:13px;color:var(--ts)"></span>
+</div>
+
+<div class="lfx-cards" id="lfx-cards"></div>
+
+<div class="lfx-panel" aria-live="polite">
+  <p class="lfx-st" id="lfx-st"></p>
+  <p class="lfx-fm" id="lfx-fm"></p>
+  <p class="lfx-ex" id="lfx-ex"></p>
+  <div class="lfx-bars" id="lfx-bars" style="opacity:0">
+    <span>Rastgele fişte <b id="lfx-yn" style="font-weight:600"></b></span><div class="lfx-track"><div class="lfx-fill" id="lfx-b1" style="background:#888780"></div></div><span id="lfx-v1"></span>
+    <span id="lfx-lb2"></span><div class="lfx-track"><div class="lfx-fill" id="lfx-b2" style="background:#1D9E75"></div></div><span id="lfx-v2"></span>
+  </div>
+  <div style="display:flex;align-items:baseline;gap:12px;margin-top:8px;flex-wrap:wrap">
+    <span class="lfx-lift" id="lfx-lift" style="opacity:0"></span>
+    <span id="lfx-verdict" style="font-size:14px;color:var(--ts)"></span>
+  </div>
+</div>
+
+<div class="lfx-legend">
+  <span><span class="lfx-sw" style="background:var(--xbg);border:1px solid var(--xfg)"></span>Öncül (X)</span>
+  <span><span class="lfx-sw" style="background:var(--ybg);border:1px solid var(--yfg)"></span>Sonuç (Y)</span>
+  <span><span class="lfx-sw" style="border:2px solid var(--hit)"></span>İkisi birlikte</span>
+</div>
+
+</div>
+
+<script>
+(function(){
+  var F=[["Pestil","Köme","Çay"],["Pestil","Köme"],["Pestil","Köme","Kuşburnu"],["Pestil","Çay"],["Köme","Çay"],
+         ["Pestil","Köme","Çay"],["Bal","Çay"],["Pestil","Kuşburnu"],["Köme","Çay"],["Pestil","Köme","Bal"]];
+  var RULES=[["Kuşburnu","Pestil"],["Pestil","Köme"],["Çay","Pestil"],["Köme","Çay"]];
+  var ri=0,step=0,timer=null,N=F.length,MAX=4;
+  function $(id){return document.getElementById(id);}
+  function f2(v){return v.toFixed(2).replace('.',',');}
+  function lc(s){return s.toLocaleLowerCase('tr-TR');}
+
+  var rb=$('lfx-rules');
+  RULES.forEach(function(r,i){
+    var b=document.createElement('button');b.type='button';b.textContent=r[0]+' → '+r[1];
+    b.addEventListener('click',function(){ri=i;step=0;stop();render();});rb.appendChild(b);
+  });
+  var cards=$('lfx-cards');
+  F.forEach(function(f,i){
+    var d=document.createElement('div');d.className='lfx-card';
+    var h='<p class="lfx-no">Fiş '+(i+1)+'</p>';
+    f.forEach(function(u){h+='<span class="lfx-chip" data-u="'+u+'">'+u+'</span>';});
+    d.innerHTML=h;cards.appendChild(d);
+  });
+
+  function render(){
+    var X=RULES[ri][0],Y=RULES[ri][1];
+    Array.prototype.forEach.call(rb.children,function(b,i){b.classList.toggle('on',i===ri);});
+    var hasX=F.map(function(f){return f.indexOf(X)>=0;}),hasY=F.map(function(f){return f.indexOf(Y)>=0;});
+    var nX=hasX.filter(Boolean).length,nY=hasY.filter(Boolean).length,nXY=0;
+    for(var i=0;i<N;i++)if(hasX[i]&&hasY[i])nXY++;
+    var pY=nY/N,conf=nXY/nX,lift=conf/pY,sup=nXY/N;
+
+    Array.prototype.forEach.call(cards.children,function(c,i){
+      c.classList.toggle('dim',(step===1&&!hasY[i])||(step>=2&&!hasX[i]));
+      c.classList.toggle('hit',step>=3&&hasX[i]&&hasY[i]);
+      Array.prototype.forEach.call(c.querySelectorAll('.lfx-chip'),function(ch){
+        var u=ch.getAttribute('data-u');
+        ch.classList.toggle('x',step>=2&&u===X);ch.classList.toggle('y',step>=1&&u===Y);
+      });
+    });
+
+    var S=[
+      ['Başlangıç',N+' fiş, kural: '+X+' → '+Y,'Soru: '+lc(X)+' almak, '+lc(Y)+' alma ihtimalini değiştiriyor mu?'],
+      ['Adım 1 · Taban oran','P('+Y+') = '+nY+' / '+N+' = '+f2(pY),'Hiçbir şey bilmeden, rastgele bir fişte '+lc(Y)+' olma ihtimali.'],
+      ['Adım 2 · Sadece öncülü içeren fişler',X+' olan fiş: '+nX,'Artık evrenimiz bu '+nX+' fiş. Diğerlerini unutuyoruz.'],
+      ['Adım 3 · Güven','Güven = '+nXY+' / '+nX+' = '+f2(conf),X+' olan fişlerin '+nXY+' tanesinde '+lc(Y)+' da var. Destek = '+nXY+' / '+N+' = '+f2(sup)+'.'],
+      ['Adım 4 · Lift','Lift = '+f2(conf)+' / '+f2(pY)+' = '+f2(lift),'İki oranı karşılaştırıyoruz: '+lc(X)+' olan fişteki oran ÷ rastgele fişteki oran.']
+    ][step];
+    $('lfx-st').textContent=S[0];$('lfx-fm').textContent=S[1];$('lfx-ex').textContent=S[2];
+    $('lfx-stepl').textContent='Adım '+step+' / '+MAX;
+
+    $('lfx-bars').style.opacity=step>=1?1:0;
+    $('lfx-yn').textContent=lc(Y);$('lfx-lb2').textContent=X+' olan fişte';
+    $('lfx-b1').style.width=step>=1?(pY*100)+'%':'0';$('lfx-v1').textContent=step>=1?f2(pY):'';
+    $('lfx-b2').style.width=step>=3?(conf*100)+'%':'0';$('lfx-v2').textContent=step>=3?f2(conf):'';
+
+    var L=$('lfx-lift'),V=$('lfx-verdict');
+    L.style.opacity=step>=4?1:0;L.textContent=f2(lift);
+    V.textContent=step<4?'':(lift>1.1?'> 1: '+lc(X)+' alan, '+lc(Y)+' almaya '+f2(lift)+' kat daha yatkın'
+      :lift<0.9?'< 1: '+lc(X)+' alan, '+lc(Y)+' almaya daha az yatkın'
+      :'≈ 1: '+lc(X)+' almak '+lc(Y)+' ihtimalini değiştirmiyor');
+  }
+  function stop(){clearInterval(timer);timer=null;$('lfx-play').innerHTML='&#9654; Oynat';}
+  $('lfx-next').addEventListener('click',function(){stop();step=Math.min(MAX,step+1);render();});
+  $('lfx-prev').addEventListener('click',function(){stop();step=Math.max(0,step-1);render();});
+  $('lfx-play').addEventListener('click',function(){
+    if(timer){stop();return;}
+    if(step>=MAX)step=0;render();
+    $('lfx-play').innerHTML='&#10074;&#10074; Durdur';
+    timer=setInterval(function(){if(step>=MAX){stop();return;}step++;render();},1800);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
